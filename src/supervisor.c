@@ -25,6 +25,7 @@ enum operator_action {
 
 struct supervisor_state {
     pid_t child;
+    FILE *operator_input;
 };
 
 static void ptrace_or_die(enum __ptrace_request request, pid_t child, void *addr,
@@ -63,23 +64,52 @@ static pid_t spawn_child(char *const argv[]) {
     return child;
 }
 
-static enum operator_action prompt_operator(long syscall_nr) {
+static FILE *get_operator_input(struct supervisor_state *state) {
+    if (state->operator_input == NULL) {
+        state->operator_input = fopen("/dev/tty", "r");
+        if (state->operator_input == NULL) {
+            fatal_errno("open /dev/tty");
+        }
+    }
+
+    return state->operator_input;
+}
+
+static void close_operator_input(struct supervisor_state *state) {
+    if (state->operator_input != NULL) {
+        fclose(state->operator_input);
+        state->operator_input = NULL;
+    }
+}
+
+static enum operator_action prompt_operator(struct supervisor_state *state,
+                                            long syscall_nr) {
     char line[32];
+    FILE *operator_input = get_operator_input(state);
+    const char *syscall_name = arch_syscall_name(syscall_nr);
 
     for (;;) {
-        fprintf(stderr,
-                "\n[enospc-retry] syscall %ld returned ENOSPC\n"
-                "[enospc-retry] Free space, then choose: "
-                "[Enter]/[r]etry, [c]ontinue, [k]ill: ",
-                syscall_nr);
+        if (syscall_name != NULL) {
+            fprintf(stderr,
+                    "\n[enospc-retry] pid %ld: syscall %s (%ld) returned ENOSPC\n"
+                    "[enospc-retry] Free space, then choose: "
+                    "[Enter]/[r]etry, [c]ontinue, [k]ill: ",
+                    (long) state->child, syscall_name, syscall_nr);
+        } else {
+            fprintf(stderr,
+                    "\n[enospc-retry] pid %ld: syscall %ld returned ENOSPC\n"
+                    "[enospc-retry] Free space, then choose: "
+                    "[Enter]/[r]etry, [c]ontinue, [k]ill: ",
+                    (long) state->child, syscall_nr);
+        }
         fflush(stderr);
 
-        if (fgets(line, sizeof(line), stdin) == NULL) {
-            if (feof(stdin)) {
+        if (fgets(line, sizeof(line), operator_input) == NULL) {
+            if (feof(operator_input)) {
                 return OPERATOR_TERMINATE;
             }
-            clearerr(stdin);
-            warn_errno("fgets");
+            clearerr(operator_input);
+            warn_errno("fgets(/dev/tty)");
             continue;
         }
 
@@ -116,12 +146,13 @@ static void get_child_registers(pid_t child, arch_regs *regs) {
     }
 }
 
-static int handle_enospc_stop(const struct supervisor_state *state,
+static int handle_enospc_stop(struct supervisor_state *state,
                               const arch_regs *entry_regs,
                               const arch_regs *exit_regs,
                               bool *expecting_syscall_entry) {
     arch_regs retry_regs = *entry_regs;
-    enum operator_action action = prompt_operator(arch_syscall_number(exit_regs));
+    enum operator_action action =
+            prompt_operator(state, arch_syscall_number(exit_regs));
 
     switch (action) {
     case OPERATOR_RETRY:
@@ -159,8 +190,10 @@ static int handle_child_exit_status(int status) {
 int supervise_child(const struct cli_options *options) {
     struct supervisor_state state = {
         .child = spawn_child(options->child_argv),
+        .operator_input = NULL,
     };
     int status;
+    int rc;
     bool expecting_syscall_entry = true;
     int pending_signal = 0;
     arch_regs syscall_entry_regs;
@@ -184,7 +217,8 @@ int supervise_child(const struct cli_options *options) {
         waitpid_or_die(state.child, &status, 0, "waitpid during tracing");
 
         if (WIFEXITED(status) || WIFSIGNALED(status)) {
-            return handle_child_exit_status(status);
+            rc = handle_child_exit_status(status);
+            break;
         }
 
         if (!WIFSTOPPED(status)) {
@@ -208,7 +242,8 @@ int supervise_child(const struct cli_options *options) {
                 !handle_enospc_stop(&state, &syscall_entry_regs, &regs,
                                     &expecting_syscall_entry)) {
                 waitpid_or_die(state.child, &status, 0, "waitpid for child termination");
-                return handle_child_exit_status(status);
+                rc = handle_child_exit_status(status);
+                break;
             }
             continue;
         }
@@ -219,4 +254,7 @@ int supervise_child(const struct cli_options *options) {
 
         pending_signal = WSTOPSIG(status);
     }
+
+    close_operator_input(&state);
+    return rc;
 }

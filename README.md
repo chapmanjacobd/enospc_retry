@@ -15,6 +15,16 @@
 make
 ```
 
+## Test
+
+```sh
+make test
+```
+
+The integration test is Linux-only. It mounts a small loopback ext4 filesystem,
+fills it to `ENOSPC`, and drives the interactive retry prompt through a
+controlling TTY. If you are already root, run it with `SUDO=` to skip `sudo`.
+
 ## Usage
 
 ```sh
@@ -42,6 +52,8 @@ Options:
 - The retry logic is architecture-specific: x86_64 rewinds `RIP` by 2 bytes and arm64 rewinds `PC` by 4 bytes.
 - Not every failing syscall is equally safe to replay. The first implementation is intentionally minimal and leaves policy decisions to the operator.
 - The child is already paused at the ptrace stop when the operator is prompted, so no extra stop signal is needed.
+- Operator commands are read from `/dev/tty`, so the traced program's stdin can remain dedicated to the child process.
+- The prompt includes the child pid and syscall name when the current architecture exposes a known Linux syscall number.
 
 ## Fixture
 

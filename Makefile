@@ -15,7 +15,7 @@ SRC := \
 
 OBJ := $(SRC:.c=.o)
 
-.PHONY: all clean smoke
+.PHONY: all clean smoke integration test
 
 all: $(BIN) $(FIXTURE)
 
@@ -32,6 +32,11 @@ $(FIXTURE): fixtures/enospc_write.c
 smoke: all
 	./$(BIN) --help >/dev/null
 	./$(FIXTURE) --help >/dev/null
+
+integration: all
+	sh ./tests/integration_linux.sh
+
+test: smoke integration
 
 clean:
 	rm -f $(BIN) $(OBJ) $(FIXTURE)

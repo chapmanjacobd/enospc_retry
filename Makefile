@@ -1,0 +1,37 @@
+CC ?= cc
+CFLAGS ?= -O2 -g
+CPPFLAGS ?=
+WARNINGS := -Wall -Wextra -Werror
+
+BIN := enospc-retry
+FIXTURE := fixtures/enospc_write
+
+SRC := \
+	src/main.c \
+	src/cli.c \
+	src/supervisor.c \
+	src/arch.c \
+	src/util.c
+
+OBJ := $(SRC:.c=.o)
+
+.PHONY: all clean smoke
+
+all: $(BIN) $(FIXTURE)
+
+$(BIN): $(OBJ)
+	$(CC) $(CFLAGS) $(WARNINGS) $(CPPFLAGS) -o $@ $(OBJ)
+
+src/%.o: src/%.c
+	$(CC) $(CFLAGS) $(WARNINGS) $(CPPFLAGS) -std=c11 -Isrc -c $< -o $@
+
+$(FIXTURE): fixtures/enospc_write.c
+	@mkdir -p fixtures
+	$(CC) $(CFLAGS) $(WARNINGS) $(CPPFLAGS) -std=c11 -o $@ $<
+
+smoke: all
+	./$(BIN) --help >/dev/null
+	./$(FIXTURE) --help >/dev/null
+
+clean:
+	rm -f $(BIN) $(OBJ) $(FIXTURE)

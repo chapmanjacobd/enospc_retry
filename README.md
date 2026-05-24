@@ -28,12 +28,28 @@ controlling TTY. If you are already root, run it with `SUDO=` to skip `sudo`.
 ## Usage
 
 ```sh
-./enospc-retry -- <program> [args...]
+./enospc-retry [options] <program> [args...]
 ```
 
 Options:
 
 - `-h`, `--help`: show usage
+- `--`: force the end of `enospc-retry` options before the child command, if desired
+
+The traced program inherits the privileges that `enospc-retry` itself was started
+with. Running the supervisor under `sudo` therefore runs the traced command as
+root too, for example:
+
+```sh
+sudo ~/bin/enospc-retry btrfs restore /dev/sdX /restore-dir
+```
+
+Use `--` when you want to be explicit or when the child command's arguments
+could otherwise be mistaken for `enospc-retry` options:
+
+```sh
+sudo ~/bin/enospc-retry -- btrfs restore -vi /dev/sdX /restore-dir
+```
 
 ## How it works
 

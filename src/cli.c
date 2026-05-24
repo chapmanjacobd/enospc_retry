@@ -5,10 +5,12 @@
 
 void print_usage(FILE *stream, const char *program_name) {
     fprintf(stream,
-            "Usage: %s -- <program> [args...]\n"
+            "Usage: %s [options] <program> [args...]\n"
             "\n"
             "Options:\n"
-            "  -h, --help  Show this help text\n",
+            "  -h, --help  Show this help text\n"
+            "\n"
+            "Use -- to force the end of enospc-retry options when desired.\n",
             program_name);
 }
 
@@ -22,7 +24,7 @@ int parse_cli_options(int argc, char **argv, struct cli_options *options) {
 
     memset(options, 0, sizeof(*options));
 
-    while ((opt = getopt_long(argc, argv, "h", long_options, NULL)) != -1) {
+    while ((opt = getopt_long(argc, argv, "+h", long_options, NULL)) != -1) {
         switch (opt) {
         case 'h':
             print_usage(stdout, argv[0]);

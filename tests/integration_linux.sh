@@ -7,7 +7,7 @@ if [ "$(uname -s)" != "Linux" ]; then
     exit 1
 fi
 
-for tool in mkfs.ext4 mount umount python3 truncate dd; do
+for tool in mkfs.ext4 mount umount python3 truncate dd id; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "missing required tool: $tool" >&2
         exit 1
@@ -38,6 +38,7 @@ IMAGE_PATH=$TMP_DIR/enospc-retry.img
 MOUNT_DIR=$TMP_DIR/mnt
 RESERVE_PATH=$MOUNT_DIR/reserve.bin
 OUTPUT_PATH=$MOUNT_DIR/output.bin
+ID_BIN=$(command -v id)
 MOUNTED=0
 
 cleanup() {
@@ -50,6 +51,10 @@ cleanup() {
 trap cleanup EXIT INT TERM HUP
 
 mkdir -p "$MOUNT_DIR"
+if [ "$(run_privileged "$ROOT_DIR/enospc-retry" "$ID_BIN" -u)" != "0" ]; then
+    echo "expected enospc-retry child to inherit root privileges under sudo" >&2
+    exit 1
+fi
 truncate -s 64M "$IMAGE_PATH"
 mkfs.ext4 -F -q "$IMAGE_PATH"
 run_privileged mount -o loop "$IMAGE_PATH" "$MOUNT_DIR"

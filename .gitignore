@@ -56,3 +56,4 @@ dkms.conf
 /enospc-retry
 /fixtures/enospc_write
 __pycache__
+/fixtures/enospc_stdio

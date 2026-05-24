@@ -23,7 +23,9 @@ make test
 
 The integration test is Linux-only. It mounts a small loopback ext4 filesystem,
 fills it to `ENOSPC`, and drives the interactive retry prompt through a
-controlling TTY. If you are already root, run it with `SUDO=` to skip `sudo`.
+controlling TTY. It also verifies that a traced child's stdin, stdout, and
+stderr still work when operator input is read from `/dev/tty`. If you are
+already root, run it with `SUDO=` to skip `sudo`.
 
 ## Usage
 

@@ -7,7 +7,7 @@ if [ "$(uname -s)" != "Linux" ]; then
     exit 1
 fi
 
-for tool in mkfs.ext4 mount umount python3 truncate dd id; do
+for tool in mkfs.ext4 mount umount python3 sync truncate dd id; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "missing required tool: $tool" >&2
         exit 1
@@ -38,6 +38,8 @@ IMAGE_PATH=$TMP_DIR/enospc-retry.img
 MOUNT_DIR=$TMP_DIR/mnt
 RESERVE_PATH=$MOUNT_DIR/reserve.bin
 OUTPUT_PATH=$MOUNT_DIR/output.bin
+STDIO_OUTPUT_PATH=$MOUNT_DIR/stdio-output.bin
+FILLER_PATH=$MOUNT_DIR/filler.bin
 ID_BIN=$(command -v id)
 MOUNTED=0
 
@@ -64,3 +66,6 @@ dd if=/dev/zero of="$RESERVE_PATH" bs=1M count=44 status=none
 
 cd "$ROOT_DIR"
 python3 ./tests/integration_enospc_retry.py "$OUTPUT_PATH" "$RESERVE_PATH"
+rm -f "$OUTPUT_PATH" "$RESERVE_PATH"
+sync -f "$MOUNT_DIR"
+python3 ./tests/integration_stdio_retry.py "$STDIO_OUTPUT_PATH" "$FILLER_PATH"
